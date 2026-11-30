@@ -249,6 +249,12 @@ DC.stratChips = (id,st,n) => {
     const to=st===2?[o.indexOf(7),o.indexOf(7)]:[2,3], k=Math.max(1,Math.min(2,Math.floor(n/idx.length/3)));
     [a,z].forEach((i,j)=>{ const m=Math.min(k,c[i]); c[i]-=m; c[to[j]]+=m; }); }
   return c; };
+/* 대결 표에 넣을 수 있게: 한 칸이 표 줄 수(R)를 넘으면 넘친 칩을 가운데 가까운 빈 칸부터 옮김 */
+DC.fitRows = (c,R,st) => { c=c.slice(); const o=DC.outs(st), mid=o.indexOf(st===2?7:3)+(st===2?0:0.5);
+  let extra=0; c.forEach((x,i)=>{ if(x>R){ extra+=x-R; c[i]=R; } });
+  const order=o.map((v,i)=>i).filter(i=>st!==2||o[i]>=2).sort((a,b)=>Math.abs(a-mid)-Math.abs(b-mid));
+  for(let k=0;extra>0&&k<1000;k++){ const i=order[k%order.length]; if(c[i]<R){ c[i]++; extra--; } }
+  return c; };
 DC.stratPics = (st,n,sel,onclick) => `<div class="spics">${DC.STRATS.map(x=>{ const c=DC.stratChips(x.id,st,n);
   return `<div class="spic ${sel===x.id?'sel':''}" ${onclick?`onclick="${onclick}('${x.id}')"`:''} title="${x.d}"><b>${x.name}</b><div class="board-mini">${DC.boardHTML(st,c,null,{max:Math.max(...c,1),step:1})}</div></div>`; }).join('')}</div>`;
 DC.css += `
