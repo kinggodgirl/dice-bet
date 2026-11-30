@@ -129,7 +129,7 @@ label.small{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
 <div class="toast" id="toast"></div>
 
 <script>
-const APP_VER=20261130.3;   // teacher.html 과 같은 값이어야 함 (고칠 때마다 올리기)
+const APP_VER=20261130.4;   // teacher.html 과 같은 값이어야 함 (고칠 때마다 올리기)
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }};
@@ -422,7 +422,7 @@ function enterRoom(rid,slot){
   ref.child(slot).onDisconnect().update({on:false});
   ref.child(slot).update({on:true});
   ref.on('value',s=>{ if(!ROOM||ROOM.rid!==rid||ROOM.bot) return; const d=s.val();
-    if(!d){ ROOM=null; toast('방이 없어졌어요'); render(); return; }
+    if(!d){ ROOM=null; clearTimeout(rollAnimT); clearTimeout(autoT); rolling=false; LS.set('dice-room',null); toast('방이 닫혔어요 (선생님이 닫았거나 친구가 나갔어요)',3500); render(); return; }
     onRoom(d); });
   LS.set('dice-room',{code:CL.code,rid,slot});
 }

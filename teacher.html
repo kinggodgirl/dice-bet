@@ -223,7 +223,7 @@ body.proj #projBar{display:flex}
 <div class="toast" id="toast"></div>
 
 <script>
-const APP_VER=20261130.3;   // index.html 과 같은 값이어야 함
+const APP_VER=20261130.4;   // index.html 과 같은 값이어야 함
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }};
@@ -520,10 +520,10 @@ function renderDuel(el){
     <div class="sd">${DC.stageName(st)} · 칩 ${n}개 · 둘이 번갈아 ${n}번 굴림 (누가 굴려도 두 사람 표에 모두 적용). 학생은 [방 만들기] 또는 기다리는 방을 눌러 들어가요.</div>
     <div class="resg" style="margin-top:0">
       <div class="box2"><h4>🎮 지금 열린 방 (${rooms.length})</h4>
-        ${rooms.length?`<table class="rk"><tr><th>방</th><th>단</th><th>선수</th><th>맞힘</th><th>진행</th></tr>${rooms.map(([rid,r])=>{ const list=DC.decode(r.st,r.rolls).slice(0,r.n), k=list.length;
+        ${rooms.length?`<table class="rk"><tr><th>방</th><th>단</th><th>선수</th><th>맞힘</th><th>진행</th>${inSlide()?'':'<th></th>'}</tr>${rooms.map(([rid,r])=>{ const list=DC.decode(r.st,r.rolls).slice(0,r.n), k=list.length;
           const ha=r.a.c?DC.sum(DC.hits(r.st,r.a.c,list)):'-', hb=r.b&&r.b.c?DC.sum(DC.hits(r.st,r.b.c,list)):'-';
           const stt=!r.b?'친구 기다림':!(r.a.rd&&r.b.rd)?'칩 놓는 중':k>=r.n?'끝':`${k}/${r.n}번`;
-          return `<tr><td><b>${rid}</b></td><td>${r.st}</td><td class="nm">${nm(r.a.name)}${r.a.on===false?' 💤':''} vs ${r.b?nm(r.b.name)+(r.b.on===false?' 💤':''):'…'}</td><td>${ha} : ${hb}</td><td>${stt}</td></tr>`; }).join('')}</table>`:'<div class="muted">아직 없어요</div>'}
+          return `<tr><td><b>${rid}</b></td><td>${r.st}</td><td class="nm">${nm(r.a.name)}${r.a.on===false?' 💤':''} vs ${r.b?nm(r.b.name)+(r.b.on===false?' 💤':''):'…'}</td><td>${ha} : ${hb}</td><td>${stt}</td>${inSlide()?'':`<td><button class="x2" style="white-space:nowrap;color:#cf3f54" title="이 방 닫기" onclick="closeRoom('${rid}')">✕</button></td>`}</tr>`; }).join('')}</table>`:'<div class="muted">아직 없어요</div>'}
         <button class="ghost sm" style="margin-top:8px" onclick="clearRooms()">🧹 방 모두 닫기</button></div>
       <div class="box2"><h4>🏆 전적 (${games.length}판)</h4>
         ${ks.length?`<table class="rk"><tr><th>순</th><th>이름</th><th>승</th><th>패</th><th>무</th><th>평균 맞힘</th></tr>${ks.slice(0,12).map((k,i)=>{ const t=S.duel[k]; return `<tr><td>${i+1}</td><td class="nm">${nm(t.name)}</td><td><b>${t.w}</b></td><td>${t.l}</td><td>${t.d}</td><td>${t.g?(t.hit/t.g).toFixed(1):'-'}</td></tr>`; }).join('')}</table>${ks.length>12?`<div class="muted">… 외 ${ks.length-12}명</div>`:''}`:'<div class="muted">끝난 대결이 아직 없어요</div>'}</div>
@@ -595,6 +595,10 @@ function ptCard(){
 function setPt(f,v){ if(f==='on') S.pt.on=!!v; else { v=Math.max(f==='streak'?1:0,Math.floor(+v||0)); S.pt[f]=v; } save(); writeCfg(); renderStage(); }
 function adjBal(k,d){ S.bal[k]=Math.max(0,bal(k)+d); save(); writeCfg(); renderStage(); }
 function resetBal(){ if(!confirm(`모든 학생의 포인트를 ${S.pt.start}점으로 되돌릴까요?`)) return; S.bal={}; S.bon.n={}; S.fixDbl=1; save(); writeCfg(); renderStage(); }
+function closeRoom(rid){ const r=ROOMS[rid]; if(!r) return;
+  const who=r.a.name+(r.b?' vs '+r.b.name:''), mid=r.b&&r.a.rd&&r.b.rd&&DC.decode(r.st,r.rolls).length<r.n;
+  if(!confirm(`방 ${rid} (${who})을 닫을까요?\n두 학생은 처음 화면으로 돌아가요.${mid?'\n※ 아직 대결 중이라 이 판은 전적·포인트에 들어가지 않아요.':''}`)) return;
+  base&&base.child('rooms/'+rid).remove().then(()=>toast(`방 ${rid}을 닫았어요`)).catch(e=>toast('실패: '+e.message)); }
 function clearRooms(){ if(!confirm('열린 방을 모두 닫을까요? 대결 중인 학생은 처음 화면으로 돌아가요. (전적은 그대로)')) return; base&&base.child('rooms').remove().then(()=>toast('방을 모두 닫았어요')).catch(e=>toast('실패: '+e.message)); }
 
 /* 🔬 모의실험: 같은 굴림으로 여러 전략을 많은 판 겨룸 */
