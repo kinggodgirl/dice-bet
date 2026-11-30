@@ -106,7 +106,7 @@ label.small{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
   <div id="main" class="hide">
     <div class="top">
       <div class="ttl" id="stageTtl">🎲 주사위 확률 게임</div>
-      <span class="pill" id="who"></span>
+      <span class="pill" id="who" onclick="homeClick()" style="cursor:pointer" title="눌러서 첫 화면으로"></span>
       <span class="pill tot" id="totPill">누적 0점</span>
       <span class="pill"><span class="dot" id="connDot"></span><span id="connTxt">연결 중</span></span>
     </div>
@@ -129,7 +129,7 @@ label.small{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
 <div class="toast" id="toast"></div>
 
 <script>
-const APP_VER=20261130.4;   // teacher.html 과 같은 값이어야 함 (고칠 때마다 올리기)
+const APP_VER=20261130.5;   // teacher.html 과 같은 값이어야 함 (고칠 때마다 올리기)
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }};
@@ -613,8 +613,14 @@ function joinClick(){
   LS.set('dice-name',nm); LS.set('dice-class',code);
   connect(code);
 }
-function showMain(){ $('home').classList.add('hide'); $('main').classList.remove('hide'); $('who').textContent='👤 '+(SOLO?'연습':myName()); HIST=LS.get(histKey(),[]); render(); }
-function goHome(){ leaveRoom(); disconnect(); stopAnim(); $('pauseOv').classList.remove('on'); $('main').classList.add('hide'); $('home').classList.remove('hide'); setState(''); }
+function showMain(){ $('home').classList.add('hide'); $('main').classList.remove('hide'); $('who').textContent='👤 '+(SOLO?'연습':myName())+' ⌂'; HIST=LS.get(histKey(),[]); render(); }
+/* 👤 이름표를 누르면 첫 화면으로 (이름·수업 코드 다시 넣기) */
+function homeClick(){
+  if(!confirm('첫 화면으로 돌아갈까요?'+(ROOM&&!ROOM.bot?'\n대결 중인 방에서도 나가요.':'')+'\n(포인트·전적은 그대로예요)')) return;
+  if(SOLO){ location.href=location.pathname; return; }
+  goHome();
+}
+function goHome(){ leaveRoom(); disconnect(); stopAnim(); ['pauseOv','askOv','bonOv'].forEach(id=>$(id).classList.remove('on')); $('main').classList.add('hide'); $('home').classList.remove('hide'); setState(''); }
 function setConn(on){ CL.connected=on; $('connDot').classList.toggle('on',on); $('connTxt').textContent=on?'연결됨':'연결 끊김 · 다시 연결하는 중'; }
 function disconnect(){
   clearTimeout(CL.joinT);
