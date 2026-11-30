@@ -125,7 +125,7 @@ label.small{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
 <div class="toast" id="toast"></div>
 
 <script>
-const APP_VER=20261130.1;   // teacher.html 과 같은 값이어야 함 (고칠 때마다 올리기)
+const APP_VER=20261130.2;   // teacher.html 과 같은 값이어야 함 (고칠 때마다 올리기)
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }};
@@ -175,13 +175,26 @@ function renderBet(){
   const what=st===2?'주사위 두 개를 함께 굴려 나온 두 눈의 합':'주사위 한 개를 굴려 나온 눈';
   $('view').innerHTML=`<div class="phase-h">🪙 칩 ${C}개를 놓으세요</div>
     <div class="phase-d">${pct?`${what}을 <b>${n.toLocaleString()}번</b> 기록해요. 칩 ${C}개로 각 수가 나올 <b>비율</b>을 예상해서 놓으세요.<br>내 칩의 비율과 <b>실제로 나온 비율이 겹친 만큼</b>이 점수(일치도 %)예요. (막대를 누르거나 끌어도 돼요)`:`${what}을 <b>${n.toLocaleString()}번</b> 기록해요. 각 수가 <b>몇 번 나올지</b> 예상해서 칩을 놓으세요.${DC.step(n)>1?` <b>＋ 한 번에 칩 ${DC.step(n)}개</b>씩 놓이고, 작은 ＋1·－1로 1개씩 고칠 수 있어요.`:''}<br>나중에 <b>실제로 나온 횟수와 겹친 칩</b>만큼 점수가 돼요. (막대를 누르거나 끌어도 돼요)`}</div>
-    ${C>=6?`<div class="sprow"><b>🧭 대표 전략 모양</b> <span class="muted">(참고만 해요 · 어떻게 놓을지는 내가 정해요)</span>${DC.stratPics(st,C)}</div>`:''}
+    ${C>=6?`<div class="sprow" id="betSp"></div>`:''}
     <div id="bwrap" style="--bh:${st===2?240:270}px"></div>
     <div class="left"><span class="big" id="leftTxt"></span><span class="sp"></span>
       <button class="ghost" onclick="clearChips()">모두 빼기</button>
       <button class="acc" id="sendBtn" onclick="sendBet()">제출하기</button></div>
     <div id="sentBox"></div>`;
-  drawBoard(); updLeft();
+  drawBetSp(); drawBoard(); updLeft();
+}
+/* 활동 1: 대표 전략 그림을 누르면 그 예시 모양대로 칩을 한 번에 놓아 줌 (그다음 ＋/－·막대로 고치기) */
+let BETSP=null, BETSP_R=null;
+function drawBetSp(){
+  const el=$('betSp'); if(!el) return;
+  if(BETSP_R!==CFG.r){ BETSP_R=CFG.r; BETSP=null; }
+  el.innerHTML=`<b>🧭 대표 전략 모양</b> <span class="muted">(그림을 누르면 예시 모양으로 칩이 놓여요 · 그다음 ＋/－로 고쳐요)</span>${DC.stratPics(CFG.st,CH(),BETSP,'pickBetSp')}`;
+}
+function pickBetSp(id){
+  if(CFG.ph!=='bet') return;
+  BETSP=BETSP===id?null:id;
+  if(BETSP){ setChips(DC.stratChips(BETSP,CFG.st,CH())); toast('예시 모양으로 칩을 놓았어요. ＋/－로 고칠 수 있어요',2200); }
+  drawBetSp();
 }
 function drawBoard(){
   const w=$('bwrap'); if(!w) return;
