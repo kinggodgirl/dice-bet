@@ -125,7 +125,7 @@ label.small{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
 <div class="toast" id="toast"></div>
 
 <script>
-const APP_VER=20261127.6;   // teacher.html 과 같은 값이어야 함 (고칠 때마다 올리기)
+const APP_VER=20261130.1;   // teacher.html 과 같은 값이어야 함 (고칠 때마다 올리기)
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }};
@@ -293,8 +293,13 @@ const step=st=>st===2?2:1;
 function duelSet(){ return SOLO?{st:soloSt,n:DC.duelN(soloSt)[0]}:{st:+CFG.dst||1,n:+CFG.dn||DC.duelN(+CFG.dst||1)[0]}; }
 /* 포인트 (교사가 켜면 cfg.pt = {start,max,streak}, 잔액은 cfg.bal, 연속 상대는 cfg.pair) */
 let DRAFTBET=null, DRAFTSP=null;   // DRAFTSP = 이번 판 나의 전략 (고르기만, 강제 아님)
-function pickSp(id){ DRAFTSP=DRAFTSP===id?null:id; renderRoom(); }
-function spRow(){ return `<div class="sprow"><b>🧭 이번 판 나의 전략은?</b> <span class="muted">(골라 두면 끝나고 돌아보기 좋아요 · 안 골라도 돼요)</span>
+/* 전략을 고르면 그 전략의 예시 모양대로 칩을 한 번에 놓아 줌 (그다음 칸을 눌러 고치기). 다시 눌러 고르기를 풀면 칩은 그대로 둠 */
+function pickSp(id){
+  DRAFTSP=DRAFTSP===id?null:id;
+  if(DRAFTSP&&ROOM&&ROOM.d){ const d=ROOM.d; DRAFT=DC.fitRows(DC.stratChips(DRAFTSP,d.st,d.n),DC.rows(d.st,d.n),d.st); toast('예시 모양으로 칩을 놓았어요. 칸을 눌러 고칠 수 있어요',2200); }
+  renderRoom();
+}
+function spRow(){ return `<div class="sprow"><b>🧭 이번 판 나의 전략은?</b> <span class="muted">(그림을 누르면 예시 모양으로 칩이 놓여요 · 그다음 칸을 눌러 고쳐요 · 안 골라도 돼요)</span>
     ${DC.stratPics(ROOM.d.st,ROOM.d.n,DRAFTSP,'pickSp')}
     ${DRAFTSP?`<div class="muted" style="font-size:14px;margin-top:2px">${esc(DC.STRATS.find(x=>x.id===DRAFTSP).d)}</div>`:''}</div>`; }
 function PT(){ return !SOLO&&CFG.pt&&CFG.pt.on?CFG.pt:null; }
