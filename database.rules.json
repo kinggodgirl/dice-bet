@@ -121,6 +121,13 @@
           ".validate": false
         }
       }
+    },
+    "omok": {
+      "$code": {
+        ".validate": "$code.matches(/^[0-9]{4}$/)",
+        ".read": true,
+        ".write": true
+      }
     }
   }
 }
