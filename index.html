@@ -122,10 +122,14 @@ label.small{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
   <textarea id="askIn" maxlength="150" rows="3" style="width:100%;font:inherit;font-size:20px;padding:10px;border:2px solid var(--line);border-radius:12px" placeholder="생각을 짧게 써 보세요"></textarea>
   <div style="display:flex;align-items:center;gap:10px;margin-top:10px"><span id="askSt" class="muted" style="flex:1"></span><button class="acc" onclick="sendAns()">보내기</button></div>
 </div></div>
+<div class="overlay" id="bonOv" style="z-index:44"><div class="box" style="max-width:640px;text-align:left">
+  <div style="display:flex;align-items:center"><div style="font-size:15px;color:var(--muted);font-weight:700;flex:1">💡 경우의 수 문제 · 맞히면 포인트 <span id="bonGain"></span>점</div><button class="ghost sm" onclick="closeBonus()">닫기</button></div>
+  <div id="bonBody"></div>
+</div></div>
 <div class="toast" id="toast"></div>
 
 <script>
-const APP_VER=20261130.2;   // teacher.html 과 같은 값이어야 함 (고칠 때마다 올리기)
+const APP_VER=20261130.3;   // teacher.html 과 같은 값이어야 함 (고칠 때마다 올리기)
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }};
@@ -320,6 +324,57 @@ function myBal(){ const p=PT(); if(!p) return 0; const b=(CFG.bal||{})[CL.key]; 
 function blockedWith(opKey){ const p=PT(), x=(CFG.pair||{})[CL.key]; return !!(p&&x&&x.op===opKey&&x.n>=p.streak); }
 function stakeOf(d){ const p=PT(); if(!p||ROOM.bot||!d.a||!d.b) return 0; const op=d[other(ROOM.slot)]; if(blockedWith(op.key)) return 0; return Math.max(0,Math.min(+d.a.bet||0,+d.b.bet||0,p.max)); }
 function rec(){ return ((CFG.rec||{})[CL.key])||{w:0,l:0,d:0}; }
+/* 💡 포인트가 DC.BONUS.under점 미만이면 경우의 수 문제를 풀어 DC.BONUS.gain점 받기.
+   맞히면 내 접속 표시 p.bonus = {id:문제 번호(seed), a:내 답} → 교사 화면이 같은 문제로 다시 채점해서 장부에 더함(cfg.bdone 에 처리한 번호).
+   틀리면 DC.BONUS.wait초 기다렸다가 새 문제 (새로고침해도 기다리게 이 기기에 기억) */
+let BON=null, bonT=null;   // {seed, p:문제, st:'ask'|'wrong'|'sent', mine}
+const bonKey=()=>'dice-bon-'+CL.code+'-'+CL.key;
+function bonusOk(){ return !!(PT()&&CL.base&&myBal()<DC.BONUS.under); }
+function bonusRow(){
+  if(!bonusOk()) return '';
+  return `<div class="sent" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px"><span style="flex:1;min-width:200px">💡 포인트가 ${DC.BONUS.under}점보다 적어요. <b>경우의 수 문제</b>를 맞히면 <b>${DC.BONUS.gain}점</b>을 받아요!</span><button class="acc" onclick="openBonus()">문제 풀기</button></div>`;
+}
+function bonWaitLeft(){ return Math.max(0,Math.ceil(((LS.get(bonKey()+'-w',0))-Date.now())/1000)); }
+function openBonus(){
+  if(!bonusOk()) return toast('포인트가 '+DC.BONUS.under+'점보다 적을 때만 풀 수 있어요');
+  if(!BON||BON.st==='done'){ const s=LS.get(bonKey(),null); BON=s&&s.seed?s:{seed:1+Math.floor(Math.random()*2e9),st:'ask'}; }
+  BON.p=DC.cntProb(BON.seed); LS.set(bonKey(),{seed:BON.seed,st:BON.st,mine:BON.mine});
+  $('bonGain').textContent=DC.BONUS.gain; $('bonOv').classList.add('on'); drawBonus();
+}
+function closeBonus(){ $('bonOv').classList.remove('on'); clearTimeout(bonT); }
+function drawBonus(){
+  clearTimeout(bonT); if(!BON||!$('bonOv').classList.contains('on')) return;
+  const w=bonWaitLeft(), b=$('bonBody');
+  if(BON.st==='wrong'){
+    b.innerHTML=`<div style="font-size:21px;font-weight:700;line-height:1.6;margin:8px 0">${esc(BON.p.q)}</div>
+      <div class="sent warn">😢 아쉬워요. 내 답 <b>${esc(BON.mine)}</b> · 정답 <b>${BON.p.a}</b><br><span style="font-weight:400">${esc(BON.p.ex)}</span></div>
+      <div style="text-align:center;margin-top:12px">${w?`<div class="wait">⏳ ${w}초 뒤에 새 문제를 풀 수 있어요</div>`:`<button class="acc" style="font-size:19px;padding:12px 26px" onclick="newBonus()">새 문제 풀기 ▶</button>`}</div>`;
+    if(w) bonT=setTimeout(drawBonus,1000); return;
+  }
+  if(BON.st==='sent'){
+    b.innerHTML=`<div style="font-size:21px;font-weight:700;line-height:1.6;margin:8px 0">${esc(BON.p.q)}</div>
+      <div class="sent">🎉 정답이에요! (${esc(BON.p.ex)})<br>선생님 화면에서 포인트 ${DC.BONUS.gain}점을 넣는 중이에요…</div>`; return;
+  }
+  b.innerHTML=`<div style="font-size:22px;font-weight:700;line-height:1.6;margin:8px 0 12px">${esc(BON.p.q)}</div>
+    <div style="display:flex;gap:8px;align-items:center"><input id="bonIn" inputmode="numeric" maxlength="4" autocomplete="off" style="flex:1;min-width:0;font-size:28px;text-align:center;font-weight:900" placeholder="답 (수)"><span style="font-size:20px;font-weight:700">가지</span>
+    <button class="acc" style="font-size:20px;padding:12px 24px" onclick="checkBonus()">확인</button></div>
+    <div class="muted" style="margin-top:8px;font-size:14px">틀리면 정답과 풀이를 보여 주고, ${DC.BONUS.wait}초 뒤에 새 문제를 풀 수 있어요.</div>`;
+  const inp=$('bonIn'); inp.focus(); inp.onkeydown=e=>{ if(e.key==='Enter') checkBonus(); };
+}
+function checkBonus(){
+  const v=String($('bonIn').value||'').replace(/\D/g,''); if(!v){ toast('답을 수로 써 주세요'); return; }
+  BON.mine=+v;
+  if(BON.mine===BON.p.a){ BON.st='sent'; me().child('p').update({bonus:{id:BON.seed,a:BON.mine}}).catch(e=>toast('보내기 실패: '+e.message,4000)); }
+  else { BON.st='wrong'; LS.set(bonKey()+'-w',Date.now()+DC.BONUS.wait*1000); }
+  LS.set(bonKey(),{seed:BON.seed,st:BON.st,mine:BON.mine}); drawBonus();
+}
+function newBonus(){ if(bonWaitLeft()) return; BON={seed:1+Math.floor(Math.random()*2e9),st:'ask'}; LS.set(bonKey(),{seed:BON.seed,st:'ask'}); openBonus(); }
+/* 교사 화면이 처리했는지 (cfg.bdone[내 key] = 마지막으로 처리한 문제 번호) */
+function bonusCfg(){
+  if(!BON&&CL.key){ const s=LS.get(bonKey(),null); if(s&&s.seed){ BON=s; BON.p=DC.cntProb(s.seed); } }   // 새로고침 뒤
+  if(!BON||BON.st!=='sent') return;
+  if(((CFG.bdone||{})[CL.key])===BON.seed){ BON={st:'done'}; LS.set(bonKey(),null); closeBonus(); toast(`🎉 포인트 ${DC.BONUS.gain}점을 받았어요! 지금 ${myBal()}점`,3500); }
+}
 
 function renderLobby(){
   const {st,n}=duelSet();
@@ -327,6 +382,7 @@ function renderLobby(){
   const R=rec();
   $('view').innerHTML=`<div class="phase-h">⚔ ${DC.duelAct(st)} <span style="font-size:17px;color:var(--muted)">(1:1)</span></div>
     <div class="phase-d"><b>${DC.stageName(st)}</b> · 칩 <b>${n}개</b>를 표에 놓고, 둘이 번갈아 <b>${n}번</b> 굴려요.<br>${st===2?'두 주사위 눈의 합':'나온 눈'}에 내 칩이 있으면 ✔ 맞힘! 더 많이 맞힌 사람이 이겨요.</div>
+    ${bonusRow()}
     ${SOLO?`<div class="cards">${[1,2].map(s=>`<button class="${s===soloSt?'sel':''}" onclick="soloSt=${s};render()"><b>${DC.duelName(s)}</b><br><span style="font-size:14px">${DC.stageName(s)}</span></button>`).join('')}</div>`:''}
     ${SOLO?'':`<div class="lobby">
       <button class="acc big" onclick="createRoom()">＋ 방 만들기</button>
@@ -449,6 +505,7 @@ function renderRoom(){
   if(k>=n&&!rolling){
     const res=ms>os?'win':ms<os?'lose':'draw';
     $('view').innerHTML=`<div class="result ${res}">${res==='win'?'🎉 이겼어요!':res==='lose'?'😢 졌어요':'🤝 비겼어요'} <span>${ms} : ${os}</span>${PT()&&!ROOM.bot?`<span class="pt">💰 ${!(d.stake&&d.stake.g===d.g)?'정산하는 중…':d.stake.v&&res!=='draw'?(res==='win'?'+':'−')+d.stake.v+'점':'포인트 변화 없음'}</span>`:''}</div>
+      ${ROOM.bot?'':bonusRow()}
       <div class="two"><div><h4>🙋 나 · 맞힘 ${ms}개 · <span style="color:#cf3f54">놓침 ${DC.sum(DC.misses(st,me.c,list))}개</span>${me.sp?` <span class="sptag">🧭 ${DC.stratName(me.sp)}</span>`:''}</h4>${DC.tableHTML(st,R,me.c,myHit,{small:st===2,miss:DC.misses(st,me.c,list)})}</div>
         <div><h4>${ROOM.bot?'🤖 ':''}${opName} · 맞힘 ${os}개${ROOM.bot&&ROOM.botName?` <span class="muted">(${esc(ROOM.botName)})</span>`:''}${op.sp?` <span class="sptag">🧭 ${DC.stratName(op.sp)}</span>`:''}</h4>${DC.tableHTML(st,R,op.c,opHit,{small:st===2,miss:DC.misses(st,op.c,list)})}</div></div>
       <div class="legend" style="justify-content:center"><span>✔ 맞힌 주사위</span><span style="color:#cf3f54">✖ 놓친 주사위 (그 칸에 내 칩이 모자랐어요)</span></div>
@@ -525,13 +582,13 @@ function me(){ return CL.base.child('stu/'+CL.key); }
 function applyCfg(c){
   if(!c) return;
   showAsk(c.ask);
-  const prev=CFG; CFG=c;
+  const prev=CFG; CFG=c; bonusCfg();
   $('pauseOv').classList.toggle('on',!!c.paused); if(c.pauseMsg) $('pauseMsg').textContent=c.pauseMsg;
   const v=+c.ver||0; if(v&&v!==APP_VER&&CL.verWarn!==v){ CL.verWarn=v; toast(v>APP_VER?'⚠ 새 버전이 있어요. 이 화면을 새로고침해 주세요.':'⚠ 선생님 화면이 옛 버전이에요. 선생님께 새로고침을 부탁하세요.',6000); }
   if(c.resetAt && c.resetAt>LS.get(histKey()+'-reset',0)){ LS.set(histKey()+'-reset',c.resetAt); HIST=[]; LS.set(histKey(),HIST); }
   /* 같은 판·같은 단계에서 점수표만 바뀐 경우엔 다시 그리지 않음 */
   if(ROOM){ setTop(); if(!rolling&&ROOM.d&&!ROOM.bot) renderRoom(); return; }   // 대결 중에는 대결 화면 그대로
-  if(prev.ph===c.ph&&prev.r===c.r&&prev.rolls===c.rolls&&JSON.stringify(prev.res)===JSON.stringify(c.res)&&(c.ph!=='wait'||(prev.dst===c.dst&&prev.dn===c.dn&&JSON.stringify(prev.rec)===JSON.stringify(c.rec)&&JSON.stringify(prev.pt)===JSON.stringify(c.pt)))){ setTop(); return; }
+  if(prev.ph===c.ph&&prev.r===c.r&&prev.rolls===c.rolls&&JSON.stringify(prev.res)===JSON.stringify(c.res)&&(c.ph!=='wait'||(prev.dst===c.dst&&prev.dn===c.dn&&JSON.stringify(prev.rec)===JSON.stringify(c.rec)&&JSON.stringify(prev.pt)===JSON.stringify(c.pt)&&JSON.stringify(prev.bal)===JSON.stringify(c.bal)))){ setTop(); return; }
   render();
 }
 /* ❓ 선생님 질문에 답하기 (내 접속 표시 p.ans 에 저장) */
